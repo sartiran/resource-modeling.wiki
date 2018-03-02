@@ -1,19 +1,22 @@
 # RAW Notes
 
-just writing here some notes about the analysis of these scripts. What I've understood about how they work and what IMHO may be missing (or too CMS specific) for using them in the context of WLCG performance modelling WG.
+just writing here some notes about the analysis of these scripts: what I've understood about how they work and what IMHO may be missing (or too CMS specific) for using them in the context of WLCG performance modelling WG.
 
-On a general ground the input is loaded from a set of json files listed in the command line (plus a couple of base files) which hierarchically determine the parameters (`configuration.configure` in `configure.py` does the job).
+The input is loaded from a set of json files listed in the command line (plus a couple of base files) which hierarchically determine the parameters (`configuration.configure` in `configure.py` does the job).
 
-The configuration files contain (almost) all the needed inputs. When time dependent they are listed (and gathered) with early granularity but this should not be difficult to generalize. 
+The configuration files contain (almost) all the needed inputs. 
+> when time dependent they are listed (and gathered) with early granularity but this should not be difficult to generalize. 
 > There are few things which are hardcoded rather than defined by input parameters. But this is also easily fixable
 
-On a general ground should be easy to get, generalize a bit the functions that do the actual computing, get rid of CMS specifics and hardcoded stuff. To make this a base for a computing tool for the WG.
+On a general ground should be easy to get and generalize a bit the functions that do the actual computing, get rid of CMS specifics and hardcoded stuff and make this a base for a computing tool for the WG.
 
-Another general remark is that there are a couple of things that the model completely disregard and that may be probably more complex to include 
+There are however a couple of things that the model completely do not take into account and that may be probably more complex to include 
   * there is no concept of network capacity and how this interact with the other capacities (CPU, storage). For example the effect on CPU efficiency and storage occupancy of using remote access for a given fraction of readings. IMHO this may also require to have a concept of how much "distributed" are the resources which may not be trivial to implement.
   * there is no "flavour" in computing resources. For example to see if a part of needs can be satisfied by GPU-like resources. Again IMHO that would require to have a concept of "portability" of the soft which varies in the years and match the corresponding needs to different type of resources.  
 
 ## Some basic computing functions 
+
+Here are some of the functions that do the basic calculations.
 
 ### Computing performance
 
@@ -35,19 +38,21 @@ def performance_by_year(model, year, tier, data_type=None, kind=None):
     """
 ```
 
-__To get the event size__: in the model, under the `tier_sizes` section, each tier has a different size flagged by years. The size returned is that of the firs year which is >= wrt `kind`. `kind` is equl to `year` if not specified.
+__To get the event size__: in the model, under the `tier_sizes` section, each tier has a different size flagged by years. The size returned is that of the firs year after `kind`. `kind` is equal to `year` if not specified.
 
-__To get the event cpu__: in the same way, under the `cpu_time` section, we can get the cpu time associated to the data type, tier and the kind (year). To this number it is applied a improvement factor. A ramp dictionary is looked up in the model from `improvement_factors::software_by_kind` for the current kind. Then for each year from start_year to the current year a improved_year_factor is linearly interpolated using the ramp dictionary. These factors are multipliead for each year and used to scale the cpu time. Note: probably we may think of having a different improvement factor per tier of data as well...
+__To get the event cpu__: in the same way, under the `cpu_time` section, we can get the cpu time associated to the data type, tier and the kind (year). To this number it is applied a improvement factor. A ramp dictionary is looked up in the model from `improvement_factors::software_by_kind` for the current kind. Then for each `year` from `start_year` to the current year a `improved_year_factor` is linearly interpolated using the ramp dictionary. These factors are multiplied for each year and used to scale the cpu time. 
 
-This seems to be quite general. It basicly looks up things in the model table and retunr them. The only particular assumption is that the actual cpu time is given by
+> Note: probably we may think of having a different improvement factor per tier of data as well...
+
+This seems to be quite general. Basically it looks up things in the model table and return them. The only particular assumption is that the actual cpu time is given by
 
 ```
    CPU Time = (Data specific CPU time)*(integrated SW improvement factor)
 ```
 
 Some observation:
-  * in order to look the cpu time up, the category of data is identified by 2 parameters "type" (mc, data) and "tier". I'm not sure if this is completely general.. but I'm not sure I see the point of having a matrix considering that these are just flags.
-  * one can generalize to any time granularity (year and kind are just flags...). For the incremental improvement factor it may be tricky (...just a matter of weigt the sum with the size of the time bin?)
+> in order to look the cpu time up, the category of data is identified by 2 parameters "type" (mc, data) and "tier". I'm not sure if this is completely general. On the other hand I'm not sure I see the point of having a matrix considering that these are just flags.
+> one can generalize to any time granularity (year and kind are just flags...). For the incremental improvement factor it may be tricky (...just a matter of weigt the sum with the size of the time bin?)
 
 
 ### Number of data events per year
