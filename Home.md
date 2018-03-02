@@ -225,29 +225,11 @@ So in the end the capacity at `year` us just the capacity at `year - 1` plus the
 
 ## Data Requirements
 
-the disk and tape capacity is computed as above using
+I focus here on disk. Computations for tapes goes basically in the same way.
 
-```
-  "capacity_model": {
-....
-   "disk_delta": {
-      "2017": 5.7e+16
-    },
-    "disk_lifetime": 5,
-    "disk_start": 1.5e+17,
-    "disk_year": 2017,
-    "tape_delta": {
-      "2017": 6e+16
-    },
-    "tape_lifetime": 8,
-    "tape_start": 2.45e+17,
-    "tape_year": 2017
-  },
-```
+### disk copies
 
-and `improvement_factors::disk`, `improvement_factors::tape` with the obvios meaning.
-
-The input data for the expected storage usage are in 
+The input data for the expected number of disk copies are in 
 
 ```
   "storage_model": {
@@ -277,19 +259,26 @@ The input data for the expected storage usage are in
     }
   },
 ```
-The triplettes correspond to ["this year", "next year", "next-to-next year"]
+The triplets correspond to ["this year", "next year", "next-to-next year"]
 for each TIER we can calculate the number of disk copies (`diskCopies`)  as the product of versions and replicas for `year`, `year+ 1` and `year + 2`.
 > Note: is this really static in time?
+
+### Data produced 
 
 Then we can determine the data produced by year, type (mc or data) and tier by using `performance_by_year` to get the event size and `run_model` or `mc_event_model` to get the number of events. 
 Summing up mc and data one has the data produced by year by tier.
 
+### Data stored
+
 Now, for each year, we can take the data produced at some previous year `producedYear` (per type and tier, as before).
 To determine the umber of revisions on disk `revOnDisk` we use `diskCopies` (if `year > productionYear + 2` we can keep the `next-to-next year` value).
-If `year` is a shutdown `year` we use the last running year instead of `yea`.
-By multipling the size of the produced data by the number orf revisions on disk, and summing over all production years, we have the storage size for `year`
 
-To this we add a `static` size according to 
+If `year` is a shutdown `year` we use the last running year instead of `year`.
+
+By multiplying the size of the produced data by the number of revisions on disk, and summing over all production years, we have the storage size for `year`
+
+### Static storage
+To this we add a `static` storage according to 
 
 ```
   "static_disk": {
@@ -310,5 +299,27 @@ To this we add a `static` size according to
 
 with obvious meaning.
 
+### Disk/Tape capacities
    
+the disk and tape capacity are computed in the same way as cpu expected capacity (method 2) using the following parameters 
+
+```
+  "capacity_model": {
+....
+   "disk_delta": {
+      "2017": 5.7e+16
+    },
+    "disk_lifetime": 5,
+    "disk_start": 1.5e+17,
+    "disk_year": 2017,
+    "tape_delta": {
+      "2017": 6e+16
+    },
+    "tape_lifetime": 8,
+    "tape_start": 2.45e+17,
+    "tape_year": 2017
+  },
+```
+
+as well as `improvement_factors::disk` and `improvement_factors::tape` with the obvios meaning.
 
