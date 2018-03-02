@@ -6,6 +6,7 @@ The input is loaded from a set of json files listed in the command line (plus a 
 
 The configuration files contain (almost) all the needed inputs. 
 > when time dependent they are listed (and gathered) with early granularity but this should not be difficult to generalize. 
+
 > There are few things which are hardcoded rather than defined by input parameters. But this is also easily fixable
 
 On a general ground should be easy to get and generalize a bit the functions that do the actual computing, get rid of CMS specifics and hardcoded stuff and make this a base for a computing tool for the WG.
@@ -52,6 +53,7 @@ This seems to be quite general. Basically it looks up things in the model table 
 
 Some observation:
 > in order to look the cpu time up, the category of data is identified by 2 parameters "type" (mc, data) and "tier". I'm not sure if this is completely general. On the other hand I'm not sure I see the point of having a matrix considering that these are just flags.
+
 > one can generalize to any time granularity (year and kind are just flags...). For the incremental improvement factor it may be tricky (...just a matter of weigt the sum with the size of the time bin?)
 
 
