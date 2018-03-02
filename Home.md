@@ -54,7 +54,7 @@ This seems to be quite general. Basically it looks up things in the model table 
 Some observation:
 > in order to look the cpu time up, the category of data is identified by 2 parameters "type" (mc, data) and "tier". I'm not sure if this is completely general. On the other hand I'm not sure I see the point of having a matrix considering that these are just flags.
 
-> one can generalize to any time granularity (year and kind are just flags...). For the incremental improvement factor it may be tricky (...just a matter of weigt the sum with the size of the time bin?)
+> one can generalize to any time granularity (year and kind are just flags...). For the incremental improvement factor it may be tricky (...just a matter of weight the sum with the size of the time bin?)
 
 
 ### Number of data events per year
@@ -71,8 +71,7 @@ def run_model(model, year, data_type='data'):
     """
 ```
 
-this just looks up in the model the `trigger_rate`and `live_fraction` values for the concerned year in the model (using the `time_dependent_value` function) and multiply them (times the number of seconds per year) to have the number of events. If the data type is `mc` it looks up `mc_event_factor` and use it as a correction factor (I do not see anywhere this data type is used with this function). If the year is shutdown it returns 0 events and `shutdown=true`
-
+this just looks up in the model the `trigger_rate` and `live_fraction` values for the concerned year in the model (using the `time_dependent_value` function) and multiply them (times the number of seconds per year) to have the number of events. If the data type is `mc` it looks up `mc_event_factor` and use it as a correction factor (I do not see anywhere this data type is used with this function). If the year is shutdown it returns 0 events and `shutdown=true`
 
 ### Number of MC event per year
 
@@ -113,24 +112,44 @@ the description is quite clear. 'mc_evolution' item in the model is in the form
   },
 ```
 
-so, the fucntion, for each `mc_year` ("2017","2026") gets the fraction which is associated to `year`. This fraction is multiplied by the number of data event.
-Data events are those expected in `year`(or in the last non-shutdown year before `year`) if `mc_year` <= `year`. Otherwise it is the max number between events at `year` and at `mc_year`.
+so, the function, for each `mc_year` ("2017","2026"), gets the fraction which is associated to `year`. This fraction is multiplied by the number of data event.
+Data events are those expected in `year`(or in the last non-shutdown year before `year`) if `mc_year <= year`. Otherwise it is the max number between events at `year` and at `mc_year`.
 
 ## Actual calculations about cpu
 
-these are performed in `cpu.py` and imply showhow hardcoded assumptions on the model used (which I guess should be moved to input data)
+Using the functions detailed above, in `cpu.py`, the actual calculations of cpu requirements (and capacities) are performed. 
 
-Multiplying the reconstruction time (obtained with `performance_by_year`) and the number of data events (obtained with `run_mode`) one obtains the needed cpu time for data. This is multiplied by a factor 1.5 for  express, repacking, AlCa, CAF
-functionality and skimming. We have the estimated CPU time for data processing (not including re-reco). It is supposed to be processed in almost-real-time so, to get the cpu capacity it has to be divided by the beam time.
-> The 1.5 factor is hardcoded and should be moved to the input data.  
+> The way the computations are done imply a lot of hardcoded assumptions. But I think these can be easily moved to the input parameters 
 
+### CPU time and capacities for data processing
 
-For what concernes re-reco, the scripts assumes that we re-reco 25% of the current year data in max 1 month and 25% of previous year data (in the scrip `0.25% * year[n-1] = year[n]`) in max 3 months. This leaves a total time used for re-reco which is 125% of the reco time computed with the number of data times the perf. If we want to get the capacity required by re-reco we have to get the max requested cpu between the `year[n]` reconstruction in 1 month and the `y[n-1]`  reconstruction in 3 months. The script computes it... but I'd say the the result is always the latter.
+Multiplying the reconstruction time (obtained with `performance_by_year`) and the number of data events (obtained with `run_mode`) we have the needed cpu time for data. 
+This is multiplied by a factor 1.5 for  express, repacking, AlCa, CAF functionality and skimming. 
+We have in this way the estimated CPU time for data processing (not including re-reco). It is supposed to be processed in almost-real-time so, to get the cpu capacity it has to be divided by the beam time.
 
-MC cpu is extimated by multiplying the GEN, SIMI, DIGI, RECO time  (obtained with `performance_by_year`) with the number of mc events in one year (obtained with `mc_event_model`). The MC is assumed to run all year long so the capacity is computed dividing by the number of seconds in the year. Same for HL-LHC.
+> The 1.5 factor is hardcoded (and a bit rough) and should be moved to the input data.  
 
-In teh years with new detectors, which are accounted in the model under the key `new_detector_years`which is a list of years. Given an `year`, for each year in the `new_detector_years`, the script doubles the LHC MC (if the year is earlier than 2026) or the HL-LHC MC.
+### CPU time and capacities for re-reco
+
+For what concernes re-reco, the scripts assumes that we re-reco 25% of the current year data in max 1 month and 25% of previous year data (in the script `0.25% * year[n-1] = year[n]`) in max 3 months. 
+
+This leaves a total time used for re-reco which is 125% of the reco time computed with the number of data times the perf. 
+
+If we want to get the capacity required by re-reco we have to get the max requested cpu between the `year[n]` reconstruction in 1 month and the `y[n-1]`  reconstruction in 3 months. (The script computes it... but I'd say the the result is always the latter).
+
+> Again a lot of hardocded stuff which may be moved in imput parameters
+
+### CPU time and capacities for MC
+
+MC cpu is extimated by multiplying the GEN, SIMI, DIGI, RECO time  (obtained with `performance_by_year`) with the number of mc events in one year (obtained with `mc_event_model`). We assume MC runs all year long so the capacity is computed dividing by the number of seconds in the year. Same for HL-LHC.
+
+## New detectors
+
+years with new detectors are accounted in the model under the key `new_detector_years`. Given an `year`, for each year in the `new_detector_years`, the script doubles the LHC MC (if the year is earlier than 2026) or the HL-LHC MC.
+
 > this is quite crude and a bit too much hardcoded
+
+### CPU time and capacity for Analysis
 
 For analysis the script just multiply by a 0.75 factor the sum of all the other activities.
 Then all is corrected with this
@@ -160,18 +179,21 @@ analysis_cpu_time[2024] = (7/6)* analysis_cpu_time[2023]
 
 Analysis can run all the year so to get teh capacity needed one just have to divide by the number of seconds in a year.
 
+### Long Shutdowns
+
 During the first year of LS, the script accounts the reconstruction of the data of the 3 previous years and 3 times the MC amount of the previuos year. This over the whole year.
 
 Summing up all the CPU time to get the totals.
 
-###  get the available CPUs (according to the "flat budget" plan, I guess)
+###  Available CPUs 
 
-method 1:
+If I understand correctly this is computed with 2 methods. 
+method 1 (simpler one):
 
   * use 1.4 MHS06 in 2016 as baseline
   * remove 5% each year
   * add 300 kHS06 each year before 2020 and 600 kHS06 each year after 2020
-  * multiply everithing for the key '''improvement_factors::hardware"
+  * multiply everything for the key '''improvement_factors::hardware"
   
 
 method 2: use the following entries in the model dictionary
@@ -188,17 +210,20 @@ method 2: use the following entries in the model dictionary
  ```
 
 Now, we use as base `cpu_start` capacity at the year `cpu_year` and assume that such capacity was purchased linearly in the past `cpu_lifetime` years.
+
 For all the future years looking up in `cpu_delta` which was the value (`cpuDelta`) and the year (`lastCpuYear`) of the last step in CPU capacity, we compute the added cpu at `year`
 
         cpuAdded[year] = cpuDelta * cpuFactor ** (year - lastCpuYear)
 
 where `cpuFactor` is given by `improvement_factors::hardware`.
-The we compute the decommissioned cpu `cpuRetired` at `year` as the cpu that was added in `year` minus `cpu_lifetime`.
+
+Then we compute the decommissioned cpu `cpuRetired` at `year` as the cpu that was added in `year` minus `cpu_lifetime`.
+
 So in the end the capacity at `year` us just the capacity at `year - 1` plus the added cpus minus the retired cpus
 
 > Note: this second method seems much better as it has no hardcoded parameters in computing the evolution and it is thus rather flexible. I'd probably not consider the cpu lifetime as something completely fixed in time, but this is easy to fix.
 
-### Data Requirements
+## Data Requirements
 
 the disk and tape capacity is computed as above using
 
